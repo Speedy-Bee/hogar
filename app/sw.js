@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra sin internet. Los datos viven en el teléfono y en Google Sheets.
-const V = 'hogar-web-1';
+const V = 'hogar-web-2';
 const FILES = ['./', 'index.html', 'app.js', 'style.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'icon.png',
   'fonts/fraunces-latin-400-normal.woff2', 'fonts/fraunces-latin-600-normal.woff2', 'fonts/nunito-latin-400-normal.woff2',
   'fonts/nunito-latin-600-normal.woff2', 'fonts/nunito-latin-700-normal.woff2', 'fonts/nunito-latin-800-normal.woff2'];

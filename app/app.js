@@ -517,7 +517,7 @@ function shopMenu() {
 function render() {
   renderTop();
   const v = $('#view');
-  v.innerHTML = { mes: viewMes, gastos: viewGastos, super: viewSuper, ahorro: viewAhorro, anio: viewAnio, ajustes: viewAjustes }[UI.tab]();
+  v.innerHTML = (UI.tab === 'mes' ? trialBanner() : '') + { mes: viewMes, gastos: viewGastos, super: viewSuper, ahorro: viewAhorro, anio: viewAnio, ajustes: viewAjustes }[UI.tab]();
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === UI.tab));
   $('.fab').classList.toggle('hide', UI.tab === 'ajustes' || UI.tab === 'super');
   syncReminder();
@@ -1309,6 +1309,7 @@ function viewAjustes() {
     : sy.status === 'error' ? 'Error: ' + esc(sy.msg || 'no se pudo conectar')
     : (syncMode() === 'google' ? 'Conectados con Google' + (S.google && S.google.email ? ' · ' + esc(S.google.email) : '') : 'Conectados con hoja de Google (script)') + (sy.last ? ' · ' + ago(sy.last) : '');
   return `<div class="menu">
+    ${item('sub', 'Suscripción', esc(subLabel()), '#E07A5F', 38)}
     ${S.me ? item('account', `Tu cuenta: ${esc(pName(S.me))}`, syncOn() ? 'Conectados · PIN y cambio de persona' : 'PIN y cambio de persona', pcol(S.me).c, pcol(S.me).seed) : ''}
     ${item('set-people', 'Personas y sueldos', P.length > 2 ? `${P.length} personas · ${esc(listY(P.map(p => p.name)))}` : P.map(p => `${esc(p.name)} ${money(p.base)}`).join(' · '), '#4F6D9A', 31)}
     ${item('set-income', `Ingresos de ${MESES[UI.m - 1]}`, inc.ids.map(id => `${pct1(inc.p[id])} ${esc(pName(id))}`).join(' · '), '#7FA88B', 32)}
@@ -2393,7 +2394,143 @@ function inviteMore() {
   });
 }
 
-const APP_VERSION = '1.0.19';
+
+/* ---------------- suscripción ----------------
+   Un mes de prueba gratis por hogar y después 5 USD por mes (se cobra en pesos con Mercado Pago).
+   Una suscripción alcanza para todo el hogar. Lo decide el servidor (Supabase) y acá se guarda la última
+   respuesta para poder abrir la app sin internet. Instalada desde Google Play, por ahora no se cobra. */
+const SUB_API = (window.HOGAR_CONFIG || {}).subApi || 'https://vhyjrzfczygtgqdavdok.supabase.co/functions/v1/hogar/';
+const TRIAL_DAYS = 30, PRICE_USD = 5;
+const playInstall = () => { try { return !!(window.AndroidBridge && AndroidBridge.installer && AndroidBridge.installer() === 'com.android.vending'); } catch (e) { return false; } };
+// identificador del hogar: se crea una sola vez y viaja con el documento compartido.
+// Si el teléfono está por unirse a un hogar y todavía no bajó sus datos, se espera para no inventar otro.
+function hogarId() {
+  const c = C();
+  if (c.hid) { if (!(S.subHids ||= []).includes(c.hid)) { S.subHids.push(c.hid); persist(); } return c.hid; }
+  if (syncOn() && !S.sync.last) return null;
+  const hid = b64urlBytes(16);
+  put('config', { ...c, hid, hidDesde: new Date().toISOString() });
+  (S.subHids ||= []).push(hid); persist();
+  return hid;
+}
+function subState() {
+  if (playInstall()) return 'play';
+  const s = S.sub || {}, t = Date.now() + (s.skew || 0);
+  if (s.state === 'exempt') return 'exempt';
+  if (s.paidUntil && t < Date.parse(s.paidUntil)) return 'active';
+  const end = s.trialEnds ? Date.parse(s.trialEnds) : (Date.parse(C().hidDesde || '') || Date.now()) + TRIAL_DAYS * 864e5;
+  return t < end ? 'trial' : 'expired';
+}
+function trialLeft() {
+  const s = S.sub || {}, end = s.trialEnds ? Date.parse(s.trialEnds) : (Date.parse(C().hidDesde || '') || Date.now()) + TRIAL_DAYS * 864e5;
+  return Math.max(0, Math.ceil((end - Date.now() - (s.skew || 0)) / 864e5));
+}
+function subEmails() {
+  const e = [S.google && S.google.email, ...allPeople().map(p => p.email), ...live('usuarios').map(u => u.email)];
+  return [...new Set(e.filter(x => x && /@/.test(x)).map(x => String(x).toLowerCase()))];
+}
+async function subCall(route, extra) {
+  const hid = hogarId();
+  if (!hid) throw new Error('Esperando los datos del hogar');
+  let gtoken = '';
+  if (S.google && S.google.email) { try { gtoken = await gToken(); } catch (e) { /* sin Google: sigue igual */ } }
+  const body = JSON.stringify({ hid, emails: subEmails(), gtoken, trialStart: C().hidDesde, alt: (S.subHids || []).filter(h => h !== hid), ...extra });
+  const r = await http('POST', SUB_API + route, body, 'application/json');
+  let j = {}; try { j = JSON.parse(r.text); } catch (e) { /* */ }
+  if (r.status < 200 || r.status >= 300) throw new Error(j.error || (r.status ? 'Error ' + r.status : 'Sin conexión'));
+  return j;
+}
+let subBusy = false;
+async function subCheck(force) {
+  if (playInstall() || subBusy) return;
+  const s = S.sub || {};
+  if (!force && s.checked && Date.now() - s.checked < 6 * 3600e3 && subState() !== 'expired') return;
+  subBusy = true;
+  try {
+    const j = await subCall('status', { force: !!force });
+    S.sub = { state: j.state, trialEnds: j.trialEnds, paidUntil: j.paidUntil, payer: j.payer, payReady: j.payReady, checked: Date.now(), skew: (Date.parse(j.now) || Date.now()) - Date.now() };
+    persist();
+    return true;
+  } catch (e) { if (force) toast(e.message); return false; }
+  finally { subBusy = false; subGate(); if (UI.tab === 'ajustes' && !sheetOpen()) renderSoon(); }
+}
+async function subCheckout(email) {
+  const b = $('#payGo'); if (b) { b.disabled = true; b.textContent = 'Abriendo Mercado Pago…'; }
+  try {
+    const j = await subCall('checkout', { payerEmail: email });
+    S.subPending = Date.now(); persist();
+    openLink(j.url);
+    toast('Cuando termines de pagar, volvé a Hogar');
+  } catch (e) { toast(e.message); }
+  finally { if (b) { b.disabled = false; b.textContent = 'Suscribirme con Mercado Pago'; } }
+}
+// pantalla que bloquea la app cuando terminó la prueba y no hay suscripción
+function subGate() {
+  const el = $('#pay'); if (!el) return;
+  const st = subState();
+  if (st !== 'expired') { if (el.classList.contains('on')) { el.classList.remove('on'); document.body.classList.remove('paywall'); toast(st === 'active' ? '¡Gracias! La suscripción está activa' : 'Listo'); render(); } return; }
+  if (el.classList.contains('on')) return;
+  if (sheetOpen()) closeSheet();
+  const mail = (S.sub && S.sub.payer) || (S.google && S.google.email) || (allPeople().find(p => p.id === S.me) || {}).email || '';
+  el.innerHTML = `<div class="lock-in">
+    <div class="lock-brand"><img src="icon.png" alt=""><h1>Hogar</h1><p>Presupuesto compartido</p></div>
+    <h2>Terminó el mes de prueba</h2>
+    <p class="pay-txt">Para seguir usando Hogar, suscribite por <b>USD ${PRICE_USD} por mes</b>. Se cobra en pesos con Mercado Pago, al dólar oficial del día.</p>
+    <p class="pay-txt"><b>Una sola suscripción alcanza para todo el hogar.</b> Tus datos siguen guardados.</p>
+    <div class="field pay-mail"><label for="payMail">Correo de quien paga</label><input class="input" id="payMail" type="email" inputmode="email" autocomplete="email" placeholder="tu@correo.com" value="${esc(mail)}"></div>
+    <button class="btn" id="payGo">Suscribirme con Mercado Pago</button>
+    <button class="btn soft" id="payChk" style="margin-top:10px">Ya pagué: verificar</button>
+    <p class="lock-note">Se renueva sola cada mes. Podés cancelarla cuando quieras desde Mercado Pago › Suscripciones.</p>
+    <button class="lock-link" id="payCsv" style="margin-top:14px">Descargar mis datos (planilla)</button>
+  </div>`;
+  el.classList.add('on'); document.body.classList.add('paywall');
+  $('#payGo', el).onclick = () => { const m = $('#payMail', el).value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) { toast('Escribí un correo válido'); return; } subCheckout(m); };
+  $('#payChk', el).onclick = async () => { const b = $('#payChk', el); b.disabled = true; b.textContent = 'Verificando…'; const ok = await subCheck(true); if (el.classList.contains('on')) { b.disabled = false; b.textContent = 'Ya pagué: verificar'; if (ok) toast('Todavía no figura el pago. Si recién pagaste, esperá un minuto.'); } };
+  $('#payCsv', el).onclick = () => exportCSV();
+}
+function subLabel() {
+  const st = subState();
+  if (st === 'play') return 'Incluida en la versión de Google Play';
+  if (st === 'exempt') return 'Gratis para este hogar';
+  if (st === 'active') return 'Activa · USD ' + PRICE_USD + ' por mes';
+  if (st === 'trial') { const d = trialLeft(); return 'Prueba gratis · ' + (d === 1 ? 'queda 1 día' : `quedan ${d} días`); }
+  return 'Vencida';
+}
+function trialBanner() {
+  if (subState() !== 'trial') return '';
+  const d = trialLeft(); if (d > 7) return '';
+  return `<button class="trial-banner" data-action="sub">⏳ ${d <= 1 ? 'Hoy termina' : `Quedan ${d} días de`} tu prueba gratis · <b>Suscribirme</b></button>`;
+}
+function subForm() {
+  const st = subState(), s = S.sub || {};
+  const mail = s.payer || (S.google && S.google.email) || (allPeople().find(p => p.id === S.me) || {}).email || '';
+  const until = s.paidUntil ? new Date(s.paidUntil).toLocaleDateString('es-AR') : '';
+  openSheet(`<h2>Suscripción</h2>
+    <div class="sub-state ${st}"><b>${esc(subLabel())}</b>
+      <span>${st === 'trial' ? `Hogar es gratis el primer mes. Después cuesta USD ${PRICE_USD} por mes para todo el hogar.`
+        : st === 'active' ? `Pagada hasta el ${until}. Se renueva sola cada mes.`
+        : st === 'exempt' ? 'Este hogar no paga suscripción.'
+        : st === 'play' ? 'Por ahora, Hogar instalada desde Google Play no tiene costo.'
+        : 'Suscribite para seguir usando Hogar.'}</span></div>
+    ${st === 'trial' || st === 'expired' ? `
+      <p class="note">Si te suscribís ahora, el primer cobro es cuando termina la prueba. Se cobra en pesos con Mercado Pago, al dólar oficial del día.</p>
+      <div class="field"><label for="sMail">Correo de quien paga</label><input class="input" id="sMail" type="email" inputmode="email" autocomplete="email" value="${esc(mail)}" placeholder="tu@correo.com"></div>
+      <button class="btn" id="payGo">Suscribirme con Mercado Pago</button>` : ''}
+    ${st === 'active' ? `<p class="note">Para cancelar: entrá a Mercado Pago › Tu perfil › Suscripciones. La app sigue funcionando hasta el final del mes pagado.</p>` : ''}
+    ${st !== 'play' && st !== 'exempt' ? `<button class="btn soft" id="sChk" style="margin-top:10px">Actualizar estado</button>` : ''}`, sh => {
+    const go = $('#payGo', sh);
+    if (go) go.onclick = () => { const m = $('#sMail', sh).value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) { toast('Escribí un correo válido'); return; } subCheckout(m); };
+    const ck = $('#sChk', sh);
+    if (ck) ck.onclick = async () => { ck.disabled = true; ck.textContent = 'Verificando…'; await subCheck(true); if (sheetOpen()) subForm(); };
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  // al volver de pagar, se verifica enseguida
+  if (S.subPending && Date.now() - S.subPending < 3600e3) subCheck(true); else subCheck(false);
+});
+
+const APP_VERSION = '1.0.20';
 const PRIVACY_URL = 'https://paolacabral8292-star.github.io/hogar-app/privacidad.html';
 function openLink(u) { try { if (window.AndroidBridge && AndroidBridge.openUrl) return AndroidBridge.openUrl(u); } catch (e) { /* */ } window.open(u, '_blank'); }
 
@@ -2448,6 +2585,7 @@ document.addEventListener('click', e => {
     case 'set-sync': syncForm(); break;
     case 'sync-now': syncNow(true).then(ok => ok && toast('Sincronizado')); break;
     case 'privacy': openLink(PRIVACY_URL); break;
+    case 'sub': subForm(); break;
     case 'export': exportCSV(); break;
   }
 });
@@ -2474,6 +2612,9 @@ else if (webBack && webBack.fresh && webBack.st.unlocked) { /* volvió de Google
 else if (S.lockOnOpen !== false && hasPin(S.me)) showLock('enter', S.me);
 else if (!hasPin(S.me)) showLock('create', S.me);
 if (webBack) webAfterLogin(webBack); else if (syncOn()) syncNow(false);
+subGate();
+setTimeout(() => subCheck(false), 2500);
+setInterval(() => { if (!document.hidden && !(S.sub && S.sub.checked)) subCheck(false); }, 10 * 60000);
 try {
   if (resumeOAuth()) oauthHelpT = setTimeout(oauthHelp, 1500);
   const pendingUri = window.AndroidBridge && AndroidBridge.takeRedirect ? AndroidBridge.takeRedirect() : '';

@@ -21,19 +21,25 @@
 <main>
   <p><a href="./">← Hogar</a></p>
   <h1>Política de privacidad</h1>
-  <p class="muted">Última actualización: 29 de noviembre de 2026</p>
+  <p class="muted">Última actualización: 1 de diciembre de 2026</p>
   <p>Esta política explica qué datos usa la app <b>Hogar</b> (presupuesto compartido del hogar, para Android) y cómo los trata. Hogar no tiene servidores propios: no recibimos, guardamos ni vendemos los datos de quienes la usan.</p>
   <h2>Qué datos usa la app</h2>
   <ul>
     <li><b>Lo que cargan las personas del hogar:</b> nombres, sueldos e ingresos, gastos, presupuesto, metas y marcas de ahorro, y listas de compras.</li>
     <li><b>Cuenta de Google:</b> al entrar con Google, la app recibe el correo electrónico y el nombre básico de perfil, para mostrar con qué cuenta se entró y para invitar a las otras personas del hogar.</li>
     <li><b>Un PIN por persona</b>, que se guarda cifrado (como hash) para elegir quién usa la app en cada celular.</li>
+    <li><b>Suscripción:</b> para saber si el hogar está en el mes de prueba o tiene la suscripción paga, la app envía a nuestro servidor un identificador aleatorio del hogar, la fecha en que empezó a usar la app y los correos de las personas del hogar. Si quien la usa entró con Google, también se envía su acceso de Google solo para que el servidor confirme cuál es su correo; ese acceso no se guarda.</li>
   </ul>
   <h2>Dónde se guardan</h2>
   <ul>
     <li>En el almacenamiento interno del celular de cada persona.</li>
     <li>En un documento de <b>Google Sheets</b> que la app crea en el Google Drive de quien arma el hogar. Ese documento se comparte únicamente con los correos que esa persona indica. Cada persona puede verlo, descargarlo o borrarlo desde su Google Drive.</li>
   </ul>
+  <ul>
+    <li>Los datos de la suscripción (identificador del hogar, correos, fechas de la prueba y del pago, y el número de suscripción de Mercado Pago) se guardan en un servidor de <b>Supabase</b>, que usamos como proveedor. No se guardan gastos, sueldos ni otros datos del presupuesto.</li>
+  </ul>
+  <h2>Pagos</h2>
+  <p>Los pagos de la suscripción los procesa <b>Mercado Pago</b>. Los datos de la tarjeta o de la cuenta los cargás directamente en Mercado Pago: la app nunca los ve ni los guarda. Mercado Pago nos informa solo si la suscripción está activa, el correo de quien paga y la fecha del próximo cobro. Hogar instalada desde Google Play no envía datos de suscripción.</p>
   <h2>Uso de los datos de Google</h2>
   <p>La app pide permiso para:</p>
   <ul>
@@ -41,11 +47,11 @@
     <li><b>Google Drive, solo archivos creados o abiertos con la app</b> (drive.file): para crear el documento del hogar y compartirlo con las personas invitadas.</li>
     <li><b>Google Sheets</b> (spreadsheets): para leer y escribir los datos del hogar en ese documento. La app solo accede al documento del hogar que se creó o al que la persona se unió con su link; no lee otras hojas de cálculo.</li>
   </ul>
-  <p>El uso y la transferencia de información recibida de las APIs de Google cumplen con la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de datos del usuario de los servicios de API de Google</a>, incluidos los requisitos de uso limitado. Los datos de Google no se usan para publicidad, no se venden, no se transfieren a terceros y no se usan para entrenar modelos de inteligencia artificial.</p>
+  <p>El uso y la transferencia de información recibida de las APIs de Google cumplen con la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de datos del usuario de los servicios de API de Google</a>, incluidos los requisitos de uso limitado. El correo de Google se usa únicamente para identificar la cuenta y, fuera de Google Play, para saber si el hogar tiene la suscripción. Los datos de Google no se usan para publicidad, no se venden, no se transfieren a terceros y no se usan para entrenar modelos de inteligencia artificial.</p>
   <h2>Notificaciones</h2>
   <p>Para avisar lo que carga otra persona del hogar, el celular consulta el documento de Google cada tanto, directamente desde el teléfono. No se usa ningún servicio de terceros de notificaciones ni de analítica.</p>
   <h2>Compartir con terceros</h2>
-  <p>No compartimos datos con nadie. Los datos solo viajan entre el celular y los servidores de Google (cuenta, Drive y Sheets) de las personas del hogar.</p>
+  <p>No vendemos ni compartimos datos con nadie para publicidad. Los datos del presupuesto solo viajan entre el celular y los servidores de Google (cuenta, Drive y Sheets) de las personas del hogar. Los datos de la suscripción se guardan en Supabase y los pagos los procesa Mercado Pago, como se explica arriba.</p>
   <h2>Cómo borrar los datos</h2>
   <ul>
     <li>Desinstalar la app borra los datos guardados en el celular.</li>

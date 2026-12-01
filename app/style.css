@@ -644,3 +644,18 @@ body.sheet-open .toast.on, body.locked .toast.on { transform: translate(-50%, 0)
 
 .gnote { display: flex; gap: 8px; align-items: flex-start; background: #FBF1DD; border: 1.5px solid #EBD9AE; border-radius: 16px; padding: 10px 12px; margin-top: 10px; font-size: 13.5px; font-weight: 600; color: #6A5220; line-height: 1.45; }
 .goal-pct { gap: 12px; flex-wrap: wrap; }
+
+/* ---------- Suscripción ---------- */
+.lock.pay { z-index: 45; }
+body.paywall { overflow: hidden; }
+.pay .lock-in { padding-top: 48px; }
+.pay-txt { color: var(--ink-2); font-weight: 600; font-size: 16px; line-height: 1.5; margin: 8px 6px 0; }
+.pay-mail { width: 100%; text-align: left; margin: 22px 0 14px; }
+.pay .btn { width: 100%; }
+.trial-banner { display: block; width: 100%; margin: 0 0 14px; padding: 12px 16px; border: 2px solid #F0D6B8; background: #FCF1E3; color: var(--ink); border-radius: 18px; font: inherit; font-weight: 700; font-size: 15px; text-align: center; cursor: pointer; }
+.trial-banner b { color: #C0623F; }
+.sub-state { background: var(--paper-2); border-radius: 18px; padding: 14px 16px; margin: 4px 0 14px; }
+.sub-state b { display: block; font-size: 17px; }
+.sub-state span { color: var(--ink-2); font-weight: 600; font-size: 14.5px; }
+.sub-state.active b, .sub-state.exempt b { color: #4E8A5F; }
+.sub-state.expired b { color: #A4432C; }
